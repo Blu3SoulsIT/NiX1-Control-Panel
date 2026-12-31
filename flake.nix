@@ -46,7 +46,11 @@
             ];
           };
 
-          packages.default = pkgs.callPackage ./packages/x1-control-panel { inherit name; };
+          packages = {
+            default = self'.packages.x1-control-panel;
+            x1-control-panel = pkgs.callPackage ./packages/x1-control-panel { inherit name; };
+            swiftpoint-firmware-vm = pkgs.callPackage ./packages/swiftpoint-firmware-vm { };
+          };
 
           apps.default = {
             type = "app";
