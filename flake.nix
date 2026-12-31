@@ -13,7 +13,7 @@
   };
 
   outputs =
-    inputs@{ flake-parts, ... }:
+    inputs@{ self, flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [ ];
       systems = [ "x86_64-linux" ];
@@ -57,6 +57,8 @@
             program = "\"${config.packages.default}/${name}\"";
           };
         };
-      flake = { };
+      flake = {
+        nixosModules.swiftpoint-firmware-vm = import ./modules/swiftpoint-firmware-vm.nix self;
+      };
     };
 }
