@@ -1,35 +1,46 @@
 {
   name,
+  lib,
   stdenv,
+  fetchurl,
   makeDesktopItem,
+  makeWrapper,
   copyDesktopItems,
   autoPatchelfHook,
-  qt5,
   rsync,
 
-  dbus-glib,
+  dbus,
   fontconfig,
+  freetype,
   glib,
-  llvmPackages_20,
+  keyutils,
+  libdrm,
   libGL,
   libusb1,
-  libxkbcommon,
-  openssl_1_1,
   libx11,
+  libxcb,
+  libxext,
+  libxkbcommon,
   libxrender,
+  llvmPackages_20,
+  udev,
+  vulkan-loader,
+  wayland,
   zlib,
+  zstd,
 }:
 let
-  version = "3.0.7.20";
-  linkId = "a1956a80";
-  sha256 = "1wzm0hjxn7kcrh8vm6bjsmvd7m2rzfnkz7dswmvxwgddciwqgxx4";
+  # Written by ./update.sh
+  source = lib.importJSON ./source.json;
 in
 stdenv.mkDerivation {
   pname = name;
-  inherit version;
-  src = fetchTarball {
-    url = "https://swiftpointdrivers.blob.core.windows.net/pro/beta/linux/Swiftpoint%20X1%20Control%20Panel%20${version}-${linkId}.tar.xz";
-    inherit sha256;
+  inherit (source) version;
+
+  src = fetchurl {
+    # Store path names can't contain the spaces from the original file name.
+    name = "swiftpoint-x1-control-panel-${source.version}.tar.xz";
+    inherit (source) url hash;
   };
 
   dontBuild = true;
@@ -37,24 +48,44 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     copyDesktopItems
     autoPatchelfHook
-    qt5.wrapQtAppsHook
+    makeWrapper
     rsync
   ];
 
+  # Qt 6, OpenSSL 3, ICU and Kerberos are bundled with the app in lib/ and
+  # plugins/, so only the libraries it expects from the system are listed here.
   buildInputs = [
-    dbus-glib
+    dbus
     fontconfig
+    freetype
     glib
-    llvmPackages_20.libcxxClang
+    keyutils
+    libdrm
     libGL
-    qt5.qtsvg
-    qt5.wrapQtAppsHook
     libusb1
-    libxkbcommon
-    openssl_1_1
     libx11
+    libxcb
+    libxext
+    libxkbcommon
     libxrender
+    llvmPackages_20.libcxx
+    (lib.getLib stdenv.cc.cc)
+    udev
+    wayland
     zlib
+    zstd
+  ];
+
+  # Libraries that Qt opens at runtime, which autoPatchelf can't detect.
+  appendRunpaths = [
+    "${placeholder "out"}/lib"
+    (lib.makeLibraryPath [
+      dbus
+      libGL
+      libx11
+      vulkan-loader
+      wayland
+    ])
   ];
 
   installPhase = ''
@@ -63,10 +94,15 @@ stdenv.mkDerivation {
     rsync -ra --no-links --mkpath . $out
     chmod +x "$out/${name}"
 
-    rsync -a --mkpath ./profiles/Desktop/logo.png $out/share/icons/swiftpoint.png
+    # The bundled libxkbcommon looks for keyboard layouts in /usr/share, which
+    # NixOS doesn't have. Without it, autoPatchelf uses the one from nixpkgs.
+    rm -f $out/lib/libxkbcommon.so* $out/lib/libxkbcommon-x11.so*
 
-    mkdir $out/bin
-    ln -s "$out/${name}" "$out/bin/${name}"
+    # Only needed for GTK theming, and would pull in all of GTK 3.
+    rm -f $out/plugins/platformthemes/libqgtk3.so
+
+    # Keep the bundled Qt from loading plugins of the system's Qt.
+    makeWrapper "$out/${name}" "$out/bin/${name}" --unset QT_PLUGIN_PATH
 
     rsync -a --mkpath ./*.rules $out/etc/udev/rules.d/
 
@@ -77,7 +113,8 @@ stdenv.mkDerivation {
     (makeDesktopItem {
       name = name;
       exec = "\"${name}\"";
-      icon = "swiftpoint.png";
+      # The archive has no icon since 3.2; this one comes from the icon theme.
+      icon = "input-mouse";
       genericName = "X1 Control Panel by Swiftpoint";
       desktopName = name;
       categories = [ "Utility" ];
