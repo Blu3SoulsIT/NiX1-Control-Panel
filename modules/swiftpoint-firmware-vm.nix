@@ -7,7 +7,11 @@ self:
 }:
 let
   cfg = config.programs.swiftpoint-firmware-vm;
-  vendorIds = [ "214e" ] ++ cfg.extraVendorIds;
+  vendorIds = [
+    "214e" # Device.
+    "15a2" # Device during update.
+  ]
+  ++ cfg.extraVendorIds;
 
   finalPackage = cfg.package.override {
     inherit vendorIds;
