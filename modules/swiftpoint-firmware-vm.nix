@@ -37,8 +37,8 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ./package.nix { };
-      defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { }";
+      default = pkgs.callPackage ../packages/swiftpoint-firmware-vm/default.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ../packages/swiftpoint-firmware-vm/default.nix { }";
       description = "The launcher package; the options below are applied with `.override`.";
     };
 
